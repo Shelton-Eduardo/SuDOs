@@ -257,4 +257,30 @@ os::Ofstream::~Ofstream(){
     close();
 }
 
+os::Char os::getcwd(){
+    for(std::size_t i{64}; i <= 4096; i*=2){
+        os::Char path{i+1};  // just in case the path is exactly i size
+        char* temp = ::getcwd(path.data, i);
+        if( temp == nullptr){
+            if(errno == ERANGE) continue;
+            throw os::exceptions::SystemFailureError{};
+        }
+        i = 0;
+        while(path.data[i] != '\0') ++i;
+        if(path.data[i-1] != '/'){
+            path.data[i] = '/';
+            path.data[i+1] = '\0';
+        }
+        return path;
+    }throw os::exceptions::SystemFailureError{};
+}
+
 #endif 
+
+#include <iostream>
+int main(){
+    auto test = os::getcwd();
+    std::cout << 1535 << std::endl;
+    std::cout << test.data << std::endl;
+    return 0;
+}

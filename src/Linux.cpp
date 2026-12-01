@@ -214,7 +214,7 @@ void os::Ofstream::seekp(os::Cursor pos_off) noexcept{
 }
 
 
-void os::Ofstream::flush() noexcept{
+void os::Ofstream::flush(){
     if(file_handle == -1) return ;
     this->seekp(offset);
     ssize_t written = ::write(
@@ -279,14 +279,15 @@ bool os::chwdir(const char* path){
     return static_cast<bool>(::chdir(path));
 }
 
+bool os::fd_rename(const char* old_name, const char* new_name){
+    return (::rename(old_name, new_name) == 0) ? true : false; 
+}
+
 #endif 
 
 #include <iostream>
 int main(){
-    auto test = os::getcwd();
-    std::cout << 1535 << std::endl;
-    std::cout << test.data << std::endl;
-    auto a = os::chwdir("/home/shedu/__Projects__");
-    std::cout << os::getcwd().data << std::endl;
+    auto a = os::f_copy("/home/shedu/__Projects__/SuDOs/LICENSE", "/home/shedu/__Projects__/SuDOs/src/LICENSE");
+    std::cout << ((a) ? "True" : "False") << std::endl;
     return 0;
 }

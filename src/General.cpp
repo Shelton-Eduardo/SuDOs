@@ -144,7 +144,7 @@ IFSTREAM_OPERATO_OVERLOAD(unsigned long long)
 
 #undef IFSTREAM_OPERATO_OVERLOAD
 
-os::Ofstream& os::Ofstream::write(const unsigned char* container, std::size_t bytes) noexcept{
+os::Ofstream& os::Ofstream::write(const unsigned char* container, std::size_t bytes){
     #if !defined(__linux__)
         if (file_handle == INVALID_HANDLE_VALUE) return *this;
     #else
@@ -188,7 +188,7 @@ os::Ofstream& os::Ofstream::write(const unsigned char* container, std::size_t by
     return *this;
 }
 
-os::Ofstream& os::Ofstream::write(const char* container, std::size_t bytes) noexcept{
+os::Ofstream& os::Ofstream::write(const char* container, std::size_t bytes){
     return write(reinterpret_cast<const unsigned char*>(container), bytes);
 }
 
@@ -268,3 +268,23 @@ OPERATOR_OVERLOAD_FUNC_DEFINITIONS(unsigned short)
 OPERATOR_OVERLOAD_FUNC_DEFINITIONS(unsigned long long)
 
 #undef OPERATOR_OVERLOAD_FUNC_DEFINITIONS
+
+bool os::f_copy(const char* original, const char* path){
+    os::Ifstream copy_from{original, os::OpenMode::binary | os::OpenMode::read | os::OpenMode::share_read};
+    os::Ofstream copy_to{path, os::OpenMode::binary | os::OpenMode::write | os::OpenMode::new_file | os::OpenMode::share_none};
+    if(!copy_from || !copy_to) return false;
+
+    unsigned char cb[COPY_BUFFER_SIZE] = {};
+    auto func = [&](std::size_t range){
+        try{
+            copy_to.write(cb, range);
+        }catch(...){
+            throw ;
+        }
+    };
+    std::size_t read;
+    while ((read = copy_from.read(cb, COPY_BUFFER_SIZE)) == COPY_BUFFER_SIZE) func(read);
+    func(read);
+    return true;
+    
+}

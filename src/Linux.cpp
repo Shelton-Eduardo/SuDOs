@@ -275,6 +275,10 @@ os::Char os::getcwd(){
     }throw os::exceptions::SystemFailureError{};
 }
 
+bool os::chwdir(const char* path){
+    return static_cast<bool>(::chdir(path));
+}
+
 #endif 
 
 #include <iostream>
@@ -282,5 +286,7 @@ int main(){
     auto test = os::getcwd();
     std::cout << 1535 << std::endl;
     std::cout << test.data << std::endl;
+    auto a = os::chwdir("/home/shedu/__Projects__");
+    std::cout << os::getcwd().data << std::endl;
     return 0;
 }

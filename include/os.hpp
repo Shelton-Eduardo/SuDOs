@@ -599,14 +599,14 @@ namespace os::PRIVATE_DETAILS{
 namespace os{
     #if defined(_WIN32) || defined(_WIN64)
         os::Wchar_t getcwd();
-        [[nodiscard]] bool chwdir(wchar_t* path);
+        [[nodiscard]] bool chwdir(const wchar_t* path);
         os::PRIVATE_DETAILS::ListDirs listdir(const wchar_t* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirF(const wchar_t* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirD(const wchar_t* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirH(const wchar_t* path = os::getcwd().data);
     #else
         os::Char getcwd();
-        [[nodiscard]] bool chwdir(char* path);
+        [[nodiscard]] bool chwdir(const char* path);
         os::PRIVATE_DETAILS::ListDirs listdir(const char* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirF(const char* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirD(const char* path = os::getcwd().data);

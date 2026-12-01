@@ -314,10 +314,8 @@ os::Wchar_t os::getcwd() {
     return buffer;
 }
 
-bool os::chwdir(wchar_t* path){
+bool os::chwdir(const wchar_t* path){
     return SetCurrentDirectoryW(path);
 }
 
 #endif
-
-#include <iostream>

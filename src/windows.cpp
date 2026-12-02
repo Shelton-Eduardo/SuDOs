@@ -113,9 +113,12 @@ bool FileStream::WindowsStreamBuffer::refil(bool update) noexcept{
         NULL
     );
 
-    if(!stat || (read == 0 && !stat)){
+    if(!stat){
         current_cursor = end_cursor = buffer;
         DWORD err = stat ? 0 : GetLastError(); // Debugging Purposes, to remove later on
+        return false;
+    }else if(read == 0){
+        current_cursor = end_cursor = buffer;
         return false;
     }
     if(update) offset = offset + static_cast<os::Cursor>(1);
@@ -166,7 +169,7 @@ void os::Ofstream::seekp(os::Cursor pos_off) noexcept{
     );
 }
 
-void os::Ofstream::flush() noexcept{
+void os::Ofstream::flush(){
     if(file_handle == INVALID_HANDLE_VALUE) return ;
     this->seekp(offset); // just in case the filepointer is not at current offset
     DWORD written{};
@@ -318,4 +321,23 @@ bool os::chwdir(const wchar_t* path){
     return SetCurrentDirectoryW(path);
 }
 
+bool os::fd_rename(const wchar_t* old_name, const wchar_t* new_name){
+    return static_cast<bool>(::MoveFileExW(
+        old_name,
+        new_name,
+        MOVEFILE_WRITE_THROUGH
+    ));
+}
+
 #endif
+
+#include <iostream>
+int main(int argc, char** argv, char** env){
+    std::cout << "Testing Rename Functions, against LICENSE" << std::endl;
+    std::cout << os::GlobalFunctions::wide_to_ascii(os::getcwd().data).data << std::endl;
+    (void)os::chwdir(os::GlobalFunctions::ascii_to_wide("D:\\__Projects__\\SuDOs").data);
+    std::cout << os::GlobalFunctions::wide_to_ascii(os::getcwd().data).data << std::endl;
+    (void)os::fd_rename(os::GlobalFunctions::ascii_to_wide("LICENSE2").data, os::GlobalFunctions::ascii_to_wide("LICENSE").data);
+
+    return 0;
+}

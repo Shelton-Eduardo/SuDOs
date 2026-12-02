@@ -283,11 +283,4 @@ bool os::fd_rename(const char* old_name, const char* new_name){
     return (::rename(old_name, new_name) == 0) ? true : false; 
 }
 
-#endif 
-
-#include <iostream>
-int main(){
-    auto a = os::f_copy("/home/shedu/__Projects__/SuDOs/LICENSE", "/home/shedu/__Projects__/SuDOs/src/LICENSE");
-    std::cout << ((a) ? "True" : "False") << std::endl;
-    return 0;
-}
+#endif

@@ -592,7 +592,7 @@ namespace os::PRIVATE_DETAILS{
         ListDirs& operator=(ListDirs&& source) noexcept = delete;
 
         #if defined(__linux__)
-            void add(const char* data, std::size_t size);
+            void add(const char* data, std::size_t size);s
         #else
             void add(const wchar_t* data, std::size_t size);
         #endif
@@ -625,6 +625,9 @@ namespace os{
         os::PRIVATE_DETAILS::ListDirs listdirH(const wchar_t* path = os::getcwd().data);
         [[nodiscard]] bool fd_rename(const wchar_t* old_name, const wchar_t* new_name);
         [[nodiscard]] bool d_create(const wchar_t* path);
+
+        [[nodiscard]] bool f_remove(const wchar_t* file);
+        [[nodiscard]] bool d_remove(const wchar_t* file);
         #else
         os::Char getcwd();
         [[nodiscard]] bool chwdir(const char* path);
@@ -634,9 +637,13 @@ namespace os{
         os::PRIVATE_DETAILS::ListDirs listdirH(const char* path = os::getcwd().data);
         [[nodiscard]] bool fd_rename(const char* old_name, const char* new_name);
         [[nodiscard]] bool d_create(const char* path);
+
+        [[nodiscard]] bool f_remove(const char* file);
+        [[nodiscard]] bool d_remove(const char* file);
     #endif
     
     [[nodiscard]] bool f_copy(const char* original, const char* path);
+    [[nodiscard]] bool f_copy(const wchar_t* original, const wchar_t* path);
     
 } 
 #endif // OS_IMPLEMENTATION_HPP

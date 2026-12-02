@@ -390,4 +390,14 @@ bool os::d_create(const char* path){
     ) == 0) ? true : false;
 }
 
+bool os::f_remove(const char* file) {
+    if (!file) return false;
+    return (unlink(file) == 0);
+}
+
+bool os::d_remove(const char* path) {
+    if (!path) return false;
+    return (rmdir(path) == 0);
+}
+
 #endif

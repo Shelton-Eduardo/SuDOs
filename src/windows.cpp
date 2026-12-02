@@ -363,4 +363,18 @@ bool os::d_create(const wchar_t* path){
     )) ? true : false;
 }
 
+bool os::f_remove(const wchar_t* file){
+    if (!file) return false;
+    return ((DeleteFileW(
+        file
+    ) == 0) ? false : true);
+}
+
+bool os::d_remove(const wchar_t* path){
+    if (!path) return false;
+    return ((RemoveDirectoryW(
+        path
+    ) == 0) ? false : true);
+}
+
 #endif

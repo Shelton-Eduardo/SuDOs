@@ -286,5 +286,4 @@ bool os::f_copy(const char* original, const char* path){
     while ((read = copy_from.read(cb, COPY_BUFFER_SIZE)) == COPY_BUFFER_SIZE) func(read);
     func(read);
     return true;
-    
 }

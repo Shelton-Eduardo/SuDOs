@@ -622,22 +622,5 @@ namespace os{
     
     [[nodiscard]] bool f_copy(const char* original, const char* path);
     
-}
-
-// /home/shedu/__Projects__/SuDOs/LICENSE
-// def filename_len(path):
-//     path+='\0'
-//     file_len = 0
-//     name_len = 0
-//     while(path[file_len] != '\0'):
-//         if(path[file_len] == '/'):
-//             name_len = 0
-//         else:
-//             name_len+=1
-//         file_len+=1
-//     return {"path" : file_len, "name" : name_len,
-//             "PATH" : path[0 : file_len-1-name_len],
-//             "NAME" : path[file_len-1-name_len : file_len]}
-
-    
+} 
 #endif // OS_IMPLEMENTATION_HPP

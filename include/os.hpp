@@ -431,6 +431,7 @@ class StreamBuffer{
         #endif
     #include <sys/mman.h>
     #include <sys/stat.h>
+    #include <dirent.h>
     #include <unistd.h>
     #include <fcntl.h>
     #include <cerrno>
@@ -575,7 +576,11 @@ namespace os{
 namespace os::PRIVATE_DETAILS{
     struct ListDirs{
         std::size_t*    content_size;
-        wchar_t**       content;
+        #if defined(__linux__)
+            char** content;
+        #else
+            wchar_t**       content;
+        #endif
         std::size_t     len;
 
         ListDirs();
@@ -586,12 +591,22 @@ namespace os::PRIVATE_DETAILS{
         ListDirs& operator=(const ListDirs& source)     = delete;
         ListDirs& operator=(ListDirs&& source) noexcept = delete;
 
-        void add(const wchar_t* data, std::size_t size);
+        #if defined(__linux__)
+            void add(const char* data, std::size_t size);
+        #else
+            void add(const wchar_t* data, std::size_t size);
+        #endif
 
         friend std::ostream& operator<<(std::ostream& printer_txt, const ListDirs& source){
-        for(std::size_t i{}; i<source.len; ++i) printer_txt << os::GlobalFunctions::wide_to_ascii((source.content[i])).data <<
-         "--------------------" << source.content_size[i] << '\n';
-        return printer_txt;
+            #if defined(__linux__)
+                for(std::size_t i{}; i<source.len; ++i) printer_txt << source.content[i] <<
+                    "--------------------" << source.content_size[i] << '\n';
+                return printer_txt;
+            #else
+                for(std::size_t i{}; i<source.len; ++i) printer_txt << os::GlobalFunctions::wide_to_ascii((source.content[i])).data <<
+                    "--------------------" << source.content_size[i] << '\n';
+                return printer_txt;
+            #endif
     }
 
         private:

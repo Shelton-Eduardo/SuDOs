@@ -222,6 +222,32 @@ os::Ofstream::~Ofstream(){
     close();
 }
 
+void os::PRIVATE_DETAILS::ListDirs::refil(){
+    wchar_t** tempA = static_cast<wchar_t**>(::operator new(sizeof(wchar_t*) * ((len!=0) ? len * 2 : 10)));
+    std::size_t* tempB = static_cast<std::size_t*>(::operator new(sizeof(std::size_t) * ((len != 0) ? len * 2 : 10)));
+    for(std::size_t i{}; i<len; ++i){
+        ::new(&tempA[i]) wchar_t*(content[i]);
+        ::new(&tempB[i]) std::size_t(content_size[i]);
+    }
+    ::operator delete(content);
+    ::operator delete(content_size);
+    content = tempA;
+    content_size = tempB;
+}
+
+void os::PRIVATE_DETAILS::ListDirs::add(const wchar_t* data, std::size_t size){
+    if(!data) return ;
+    if(len % 10 == 0) refil();
+    std::size_t length{};
+    while(data[length] != L'\0') ++length;
+    wchar_t* entry = static_cast<wchar_t*>(::operator new(sizeof(wchar_t) * (length + 1)));
+    for(std::size_t i{}; i<length; ++i) ::new(&entry[i]) wchar_t(data[i]);
+    entry[length] = L'\0';
+    ::new(&content[len]) wchar_t*(entry);
+    ::new(&content_size[len]) std::size_t(size);
+    ++len;
+}
+
 os::PRIVATE_DETAILS::ListDirs os::listdir(const wchar_t* path){
     os::PRIVATE_DETAILS::ListDirs temp{};
     if(!path) return temp;

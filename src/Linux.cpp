@@ -257,6 +257,32 @@ os::Ofstream::~Ofstream(){
     close();
 }
 
+void os::PRIVATE_DETAILS::ListDirs::refil(){
+    char** tempA = static_cast<char**>(::operator new(sizeof(char*) * ((len!=0) ? len * 2 : 10)));
+    std::size_t* tempB = static_cast<std::size_t*>(::operator new(sizeof(std::size_t) * ((len != 0) ? len * 2 : 10)));
+    for(std::size_t i{}; i<len; ++i){
+        ::new(&tempA[i]) char*(content[i]);
+        ::new(&tempB[i]) std::size_t(content_size[i]);
+    }
+    ::operator delete(content);
+    ::operator delete(content_size);
+    content = tempA;
+    content_size = tempB;
+}
+
+void os::PRIVATE_DETAILS::ListDirs::add(const char* data, std::size_t size){
+    if(!data) return ;
+    if(len % 10 == 0) refil();
+    std::size_t length{};
+    while(data[length] != L'\0') ++length;
+    char* entry = static_cast<char*>(::operator new(sizeof(char) * (length + 1)));
+    for(std::size_t i{}; i<length; ++i) ::new(&entry[i]) char(data[i]);
+    entry[length] = L'\0';
+    ::new(&content[len]) char*(entry);
+    ::new(&content_size[len]) std::size_t(size);
+    ++len;
+}
+
 os::Char os::getcwd(){
     for(std::size_t i{64}; i <= 4096; i*=2){
         os::Char path{i+1};  // just in case the path is exactly i size
@@ -283,4 +309,83 @@ bool os::fd_rename(const char* old_name, const char* new_name){
     return (::rename(old_name, new_name) == 0) ? true : false; 
 }
 
+os::PRIVATE_DETAILS::ListDirs os::listdir(const char* path){
+    os::PRIVATE_DETAILS::ListDirs temp{};
+    if(!path) return temp;
+    DIR* dir = opendir(path);
+    if(!dir) return temp;
+    int fd = dirfd(dir);
+    struct dirent* entry;
+    struct stat st;
+    while((entry = readdir(dir)) != nullptr){
+        std::size_t size = (fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) == 0 && !S_ISDIR(st.st_mode))
+            ? static_cast<std::size_t>(st.st_size) : 0;
+        temp.add(entry->d_name, size);
+    }
+    closedir(dir);
+    return temp;
+}
+
+os::PRIVATE_DETAILS::ListDirs os::listdirF(const char* path){
+    os::PRIVATE_DETAILS::ListDirs temp{};
+    if(!path) return temp;
+    DIR* dir = opendir(path);
+    if(!dir) return temp;
+    int fd = dirfd(dir);
+    struct dirent* entry;
+    struct stat st;
+    while((entry = readdir(dir)) != nullptr){
+        if(entry->d_name[0] != '.' &&
+           fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+           !S_ISDIR(st.st_mode)) temp.add(entry->d_name, static_cast<std::size_t>(st.st_size));
+    }
+    closedir(dir);
+    return temp;
+}
+
+os::PRIVATE_DETAILS::ListDirs os::listdirD(const char* path){
+    os::PRIVATE_DETAILS::ListDirs temp{};
+    if(!path) return temp;
+    DIR* dir = opendir(path);
+    if(!dir) return temp;
+    int fd = dirfd(dir);
+    struct dirent* entry;
+    struct stat st;
+    while((entry = readdir(dir)) != nullptr){
+        if(!((entry->d_name[0] == '.' && entry->d_name[1] == '\0') ||
+             (entry->d_name[0] == '.' && entry->d_name[1] == '.' && entry->d_name[2] == '\0')) &&
+           fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+           S_ISDIR(st.st_mode)) temp.add(entry->d_name, 0);
+    }
+    closedir(dir);
+    return temp;
+}
+
+os::PRIVATE_DETAILS::ListDirs os::listdirH(const char* path){
+    os::PRIVATE_DETAILS::ListDirs temp{};
+    if(!path) return temp;
+    DIR* dir = opendir(path);
+    if(!dir) return temp;
+    int fd = dirfd(dir);
+    struct dirent* entry;
+    struct stat st;
+    while((entry = readdir(dir)) != nullptr){
+        if(entry->d_name[0] == '.' &&
+           !((entry->d_name[0] == '.' && entry->d_name[1] == '\0') ||
+             (entry->d_name[0] == '.' && entry->d_name[1] == '.' && entry->d_name[2] == '\0'))){
+            std::size_t size = (fstatat(fd, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) == 0 && !S_ISDIR(st.st_mode))
+                ? static_cast<std::size_t>(st.st_size) : 0;
+            temp.add(entry->d_name, size);
+        }
+    }
+    closedir(dir);
+    return temp;
+}
+
 #endif
+
+#include <iostream>
+int main(int argc, char** argv, char** env){
+    std::cout << os::listdirD("/home/shedu/__Projects__/SuDOs") << std::endl;
+    return 0;
+}

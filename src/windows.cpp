@@ -329,15 +329,12 @@ bool os::fd_rename(const wchar_t* old_name, const wchar_t* new_name){
     ));
 }
 
-#endif
-
-#include <iostream>
-int main(int argc, char** argv, char** env){
-    std::cout << "Testing Rename Functions, against LICENSE" << std::endl;
-    std::cout << os::GlobalFunctions::wide_to_ascii(os::getcwd().data).data << std::endl;
-    (void)os::chwdir(os::GlobalFunctions::ascii_to_wide("D:\\__Projects__\\SuDOs").data);
-    std::cout << os::GlobalFunctions::wide_to_ascii(os::getcwd().data).data << std::endl;
-    (void)os::fd_rename(os::GlobalFunctions::ascii_to_wide("LICENSE2").data, os::GlobalFunctions::ascii_to_wide("LICENSE").data);
-
-    return 0;
+bool os::d_create(const wchar_t* path){
+    if(!path) return false;
+    return (CreateDirectoryW(
+        path,
+        NULL
+    )) ? true : false;
 }
+
+#endif

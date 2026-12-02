@@ -609,6 +609,7 @@ namespace os{
         os::PRIVATE_DETAILS::ListDirs listdirD(const wchar_t* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirH(const wchar_t* path = os::getcwd().data);
         [[nodiscard]] bool fd_rename(const wchar_t* old_name, const wchar_t* new_name);
+        [[nodiscard]] bool d_create(const wchar_t* path);
         #else
         os::Char getcwd();
         [[nodiscard]] bool chwdir(const char* path);
@@ -616,8 +617,8 @@ namespace os{
         os::PRIVATE_DETAILS::ListDirs listdirF(const char* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirD(const char* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirH(const char* path = os::getcwd().data);
-
         [[nodiscard]] bool fd_rename(const char* old_name, const char* new_name);
+        [[nodiscard]] bool d_create(const char* path);
     #endif
     
     [[nodiscard]] bool f_copy(const char* original, const char* path);

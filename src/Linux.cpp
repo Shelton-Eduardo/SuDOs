@@ -382,10 +382,12 @@ os::PRIVATE_DETAILS::ListDirs os::listdirH(const char* path){
     return temp;
 }
 
-#endif
-
-#include <iostream>
-int main(int argc, char** argv, char** env){
-    std::cout << os::listdirD("/home/shedu/__Projects__/SuDOs") << std::endl;
-    return 0;
+bool os::d_create(const char* path){
+    if(!path) return false;
+    return (::mkdir(
+        path,
+        0777
+    ) == 0) ? true : false;
 }
+
+#endif

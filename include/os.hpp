@@ -21,6 +21,10 @@
     #define MAX_PATH_SIZE 1024
 #endif
 
+#ifndef COPY_BUFFER_SIZE
+    #define COPY_BUFFER_SIZE 4096
+#endif
+
 // Global headers
 #include <exception>
 #include <cstdint>
@@ -427,6 +431,7 @@ class StreamBuffer{
         #endif
     #include <sys/mman.h>
     #include <sys/stat.h>
+    #include <dirent.h>
     #include <unistd.h>
     #include <fcntl.h>
     #include <cerrno>
@@ -517,7 +522,7 @@ namespace os{
     {
         private:
             void seekp(os::Cursor pos_off) noexcept;
-            void flush() noexcept;
+            void flush();
 
         public:
             Ofstream() = default;
@@ -534,8 +539,8 @@ namespace os{
             explicit operator bool() const noexcept;
 
             // Essential Write Operations (binary)
-            Ofstream& write(const unsigned char* container, std::size_t bytes) noexcept;
-            Ofstream& write(const char* container, std::size_t bytes) noexcept;
+            Ofstream& write(const unsigned char* container, std::size_t bytes);
+            Ofstream& write(const char* container, std::size_t bytes);
 
 
 
@@ -571,7 +576,11 @@ namespace os{
 namespace os::PRIVATE_DETAILS{
     struct ListDirs{
         std::size_t*    content_size;
-        wchar_t**       content;
+        #if defined(__linux__)
+            char** content;
+        #else
+            wchar_t**       content;
+        #endif
         std::size_t     len;
 
         ListDirs();
@@ -582,12 +591,22 @@ namespace os::PRIVATE_DETAILS{
         ListDirs& operator=(const ListDirs& source)     = delete;
         ListDirs& operator=(ListDirs&& source) noexcept = delete;
 
-        void add(const wchar_t* data, std::size_t size);
+        #if defined(__linux__)
+            void add(const char* data, std::size_t size);
+        #else
+            void add(const wchar_t* data, std::size_t size);
+        #endif
 
         friend std::ostream& operator<<(std::ostream& printer_txt, const ListDirs& source){
-        for(std::size_t i{}; i<source.len; ++i) printer_txt << os::GlobalFunctions::wide_to_ascii((source.content[i])).data <<
-         "--------------------" << source.content_size[i] << '\n';
-        return printer_txt;
+            #if defined(__linux__)
+                for(std::size_t i{}; i<source.len; ++i) printer_txt << source.content[i] <<
+                    "--------------------" << source.content_size[i] << '\n';
+                return printer_txt;
+            #else
+                for(std::size_t i{}; i<source.len; ++i) printer_txt << os::GlobalFunctions::wide_to_ascii((source.content[i])).data <<
+                    "--------------------" << source.content_size[i] << '\n';
+                return printer_txt;
+            #endif
     }
 
         private:
@@ -604,18 +623,20 @@ namespace os{
         os::PRIVATE_DETAILS::ListDirs listdirF(const wchar_t* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirD(const wchar_t* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirH(const wchar_t* path = os::getcwd().data);
-    #else
+        [[nodiscard]] bool fd_rename(const wchar_t* old_name, const wchar_t* new_name);
+        [[nodiscard]] bool d_create(const wchar_t* path);
+        #else
         os::Char getcwd();
         [[nodiscard]] bool chwdir(const char* path);
         os::PRIVATE_DETAILS::ListDirs listdir(const char* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirF(const char* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirD(const char* path = os::getcwd().data);
         os::PRIVATE_DETAILS::ListDirs listdirH(const char* path = os::getcwd().data);
+        [[nodiscard]] bool fd_rename(const char* old_name, const char* new_name);
+        [[nodiscard]] bool d_create(const char* path);
     #endif
     
-}
-
-
-
+    [[nodiscard]] bool f_copy(const char* original, const char* path);
     
+} 
 #endif // OS_IMPLEMENTATION_HPP

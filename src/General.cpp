@@ -144,7 +144,7 @@ IFSTREAM_OPERATO_OVERLOAD(unsigned long long)
 
 #undef IFSTREAM_OPERATO_OVERLOAD
 
-os::Ofstream& os::Ofstream::write(const unsigned char* container, std::size_t bytes) noexcept{
+os::Ofstream& os::Ofstream::write(const unsigned char* container, std::size_t bytes){
     #if !defined(__linux__)
         if (file_handle == INVALID_HANDLE_VALUE) return *this;
     #else
@@ -188,7 +188,7 @@ os::Ofstream& os::Ofstream::write(const unsigned char* container, std::size_t by
     return *this;
 }
 
-os::Ofstream& os::Ofstream::write(const char* container, std::size_t bytes) noexcept{
+os::Ofstream& os::Ofstream::write(const char* container, std::size_t bytes){
     return write(reinterpret_cast<const unsigned char*>(container), bytes);
 }
 
@@ -224,32 +224,6 @@ os::PRIVATE_DETAILS::ListDirs::~ListDirs() noexcept{
     ::operator delete(content_size);
 }
 
-void os::PRIVATE_DETAILS::ListDirs::refil(){
-    wchar_t** tempA = static_cast<wchar_t**>(::operator new(sizeof(wchar_t*) * ((len!=0) ? len * 2 : 10)));
-    std::size_t* tempB = static_cast<std::size_t*>(::operator new(sizeof(std::size_t) * ((len != 0) ? len * 2 : 10)));
-    for(std::size_t i{}; i<len; ++i){
-        ::new(&tempA[i]) wchar_t*(content[i]);
-        ::new(&tempB[i]) std::size_t(content_size[i]);
-    }
-    ::operator delete(content);
-    ::operator delete(content_size);
-    content = tempA;
-    content_size = tempB;
-}
-
-void os::PRIVATE_DETAILS::ListDirs::add(const wchar_t* data, std::size_t size){
-    if(!data) return ;
-    if(len % 10 == 0) refil();
-    std::size_t length{};
-    while(data[length] != L'\0') ++length;
-    wchar_t* entry = static_cast<wchar_t*>(::operator new(sizeof(wchar_t) * (length + 1)));
-    for(std::size_t i{}; i<length; ++i) ::new(&entry[i]) wchar_t(data[i]);
-    entry[length] = L'\0';
-    ::new(&content[len]) wchar_t*(entry);
-    ::new(&content_size[len]) std::size_t(size);
-    ++len;
-}
-
 #define OPERATOR_OVERLOAD_FUNC_DEFINITIONS(type)                                            \
     os::Ofstream& os::Ofstream::operator<<(type buffer){                                           \
         return this->write(reinterpret_cast<const unsigned char*>(&buffer), sizeof(type));  \
@@ -268,3 +242,22 @@ OPERATOR_OVERLOAD_FUNC_DEFINITIONS(unsigned short)
 OPERATOR_OVERLOAD_FUNC_DEFINITIONS(unsigned long long)
 
 #undef OPERATOR_OVERLOAD_FUNC_DEFINITIONS
+
+bool os::f_copy(const char* original, const char* path){
+    os::Ifstream copy_from{original, os::OpenMode::binary | os::OpenMode::read | os::OpenMode::share_read};
+    os::Ofstream copy_to{path, os::OpenMode::binary | os::OpenMode::write | os::OpenMode::new_file | os::OpenMode::share_none};
+    if(!copy_from || !copy_to) return false;
+
+    unsigned char cb[COPY_BUFFER_SIZE] = {};
+    auto func = [&](std::size_t range){
+        try{
+            copy_to.write(cb, range);
+        }catch(...){
+            throw ;
+        }
+    };
+    std::size_t read;
+    while ((read = copy_from.read(cb, COPY_BUFFER_SIZE)) == COPY_BUFFER_SIZE) func(read);
+    func(read);
+    return true;
+}

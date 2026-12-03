@@ -405,9 +405,3 @@ bool os::d_remove(const os::PRIVATE_DETAILS::native_char* path){
 }
 
 #endif
-
-#include <iostream>
-int main(){
-    os::fd_rename(L"D:\\__Projects__\\SuDOs\\LICENSE2", L"D:\\__Projects__\\SuDOs\\LICENSE");
-    return 0;
-}

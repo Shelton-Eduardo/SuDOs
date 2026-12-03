@@ -401,13 +401,13 @@ namespace os::PRIVATE_DETAILS{
         protected:
             static constexpr std::uint32_t buffer_size = (PAGE_BUFFER_SIZE % 4096 == 0) ? PAGE_BUFFER_SIZE : 4096;
             // Stream State
-            [[nodiscard]] bool is_open() const noexcept;
     
             // Stream Modification
             [[nodiscard]] bool refil(bool update = true) noexcept;
 
             os::OpenMode GetFlags() const noexcept;
         public:
+            [[nodiscard]] bool is_open() const noexcept;
             StreamBuffer();
             ~StreamBuffer();
     };

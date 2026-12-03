@@ -1,8 +1,15 @@
-#include "os.hpp"
-
 #if defined(_WIN32) || defined(_WIN64)
 
-StreamBuffer::StreamBuffer(){
+#include "os.hpp"
+#ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+    #define NOMINMAX
+#endif
+#include <Windows.h>
+
+os::PRIVATE_DETAILS::StreamBuffer::StreamBuffer() : File_Handle(nullptr){
     buffer = static_cast<unsigned char*>(VirtualAlloc(
         NULL,
         buffer_size,
@@ -14,31 +21,44 @@ StreamBuffer::StreamBuffer(){
     offset = os::Cursor::npos;
 }
 
-StreamBuffer::~StreamBuffer(){
+struct os::PRIVATE_DETAILS::StreamBuffer::native_handle{
+    HANDLE file_handle;
+    os::OpenMode flags;
+
+    native_handle();
+    native_handle(const native_char* file, os::OpenMode method, StreamBuffer& owner);
+    ~native_handle() noexcept;
+
+    // essential functions
+    void open(const native_char* file, os::OpenMode mode, StreamBuffer& owner);
+    void close() noexcept;
+};
+
+os::PRIVATE_DETAILS::StreamBuffer::~StreamBuffer(){
     if(buffer){
         VirtualFree(buffer, 0, MEM_RELEASE);
         current_cursor = end_cursor = buffer = nullptr;
-    }
+    } delete File_Handle;
 }
 
+os::PRIVATE_DETAILS::StreamBuffer::native_handle::native_handle() : file_handle(INVALID_HANDLE_VALUE), flags(os::OpenMode::NONE){}
 
-FileStream::WindowsStreamBuffer::WindowsStreamBuffer() : StreamBuffer(), file_handle(INVALID_HANDLE_VALUE){}
-
-FileStream::WindowsStreamBuffer::WindowsStreamBuffer(const char* file, os::OpenMode method) : WindowsStreamBuffer(os::GlobalFunctions::ascii_to_wide(file).data, method) {}
-
-FileStream::WindowsStreamBuffer::WindowsStreamBuffer(const wchar_t* file, os::OpenMode method) : StreamBuffer(){
-    file_handle = INVALID_HANDLE_VALUE;
-    open(file, method);
+os::PRIVATE_DETAILS::StreamBuffer::native_handle::native_handle(const native_char* file, os::OpenMode method, StreamBuffer& owner) : file_handle(INVALID_HANDLE_VALUE){
+    this->open(file, method, owner);
 }
 
-void FileStream::WindowsStreamBuffer::open(const char* path, os::OpenMode mode){
-    return this->open(os::GlobalFunctions::ascii_to_wide(path).data, mode);
+os::PRIVATE_DETAILS::StreamBuffer::native_handle::~native_handle() noexcept{
+    this->close();
 }
 
-void FileStream::WindowsStreamBuffer::open(const wchar_t* path, os::OpenMode mode){
+os::OpenMode os::PRIVATE_DETAILS::StreamBuffer::GetFlags() const noexcept{
+    return File_Handle->flags;
+}
+
+void os::PRIVATE_DETAILS::StreamBuffer::native_handle::open(const native_char* file, os::OpenMode mode, StreamBuffer& owner){
     if(file_handle != INVALID_HANDLE_VALUE) return ;
          file_handle = CreateFileW(
-            path,
+            file,
             ((mode & os::OpenMode::read_write) == os::OpenMode::read_write || static_cast<bool>(mode & os::OpenMode::append))
                 ? (GENERIC_READ | GENERIC_WRITE) :
             static_cast<bool>(mode & os::OpenMode::read)
@@ -77,36 +97,32 @@ void FileStream::WindowsStreamBuffer::open(const wchar_t* path, os::OpenMode mod
         if(!GetFileSizeEx(file_handle, &file_size)) throw os::exceptions::FileReadError();
         setoffset.QuadPart = file_size.QuadPart - (file_size.QuadPart % buffer_size);
         if(!SetFilePointerEx(file_handle, setoffset, NULL, FILE_BEGIN)) throw os::exceptions::FileSeekError();
-        if((file_size.QuadPart % buffer_size) > 0) refil(false);
-        offset = static_cast<os::Cursor>(file_size.QuadPart / buffer_size);
-        current_cursor = buffer + (file_size.QuadPart % buffer_size);
-        end_cursor = buffer + buffer_size;
+        if((file_size.QuadPart % buffer_size) > 0) (void)owner.refil(false);
+        owner.offset = static_cast<os::Cursor>(file_size.QuadPart / buffer_size);
+        owner.current_cursor = owner.buffer + (file_size.QuadPart % buffer_size);
+        owner.end_cursor = owner.buffer + buffer_size;
         if(!SetFilePointerEx(file_handle, setoffset, NULL, FILE_BEGIN)) throw os::exceptions::FileSeekError();
     }
 
     flags = mode;
 }
 
-void FileStream::WindowsStreamBuffer::close(){
+void os::PRIVATE_DETAILS::StreamBuffer::native_handle::close() noexcept{
     if(file_handle != INVALID_HANDLE_VALUE) CloseHandle(file_handle);
 }
 
-bool FileStream::WindowsStreamBuffer::is_open() const{
-    return file_handle != INVALID_HANDLE_VALUE;
+bool os::PRIVATE_DETAILS::StreamBuffer::is_open() const noexcept{
+    return File_Handle->file_handle != INVALID_HANDLE_VALUE;
 }
 
-os::Ifstream::Ifstream(const char* path, os::OpenMode mode) : Ifstream(os::GlobalFunctions::ascii_to_wide(path).data, mode){}
-
-os::Ifstream::Ifstream(const wchar_t* path, os::OpenMode mode) : WindowsStreamBuffer(path, mode){}
-
-bool FileStream::WindowsStreamBuffer::refil(bool update) noexcept{
-    if(file_handle == INVALID_HANDLE_VALUE){
+bool os::PRIVATE_DETAILS::StreamBuffer::refil(bool update) noexcept{
+    if(File_Handle->file_handle == INVALID_HANDLE_VALUE){
         current_cursor = end_cursor = buffer;
         return false;
     }
     DWORD read{};
     BOOL stat = ReadFile(
-        file_handle,
+        File_Handle->file_handle,
         buffer,
         buffer_size,
         &read,
@@ -127,8 +143,10 @@ bool FileStream::WindowsStreamBuffer::refil(bool update) noexcept{
     return true;
 }
 
-FileStream::WindowsStreamBuffer::~WindowsStreamBuffer(){
-    close();
+os::Ifstream::Ifstream() : StreamBuffer(){}
+
+os::Ifstream::Ifstream(const os::PRIVATE_DETAILS::native_char* file, os::OpenMode mode) : StreamBuffer(){
+    File_Handle = new native_handle(file, mode, *this);
 }
 
 void os::Ifstream::seek(os::Cursor position){
@@ -136,7 +154,7 @@ void os::Ifstream::seek(os::Cursor position){
         aligned_pos.QuadPart = static_cast<LONGLONG>(
             (position / static_cast<os::Cursor>(buffer_size)) * static_cast<os::Cursor>(buffer_size));
     SetFilePointerEx(
-        file_handle,
+        File_Handle->file_handle,
         aligned_pos,
         NULL,
         FILE_BEGIN
@@ -147,13 +165,18 @@ void os::Ifstream::seek(os::Cursor position){
     offset = position / static_cast<os::Cursor>(buffer_size);
 }
 
-os::Ofstream::Ofstream(const char* path, os::OpenMode mode) : Ofstream(os::GlobalFunctions::ascii_to_wide(path).data, mode) {}
+os::Ofstream::Ofstream() : StreamBuffer(){}
 
-os::Ofstream::Ofstream(const wchar_t* path, os::OpenMode mode) : WindowsStreamBuffer(path, mode){
+os::Ofstream::Ofstream(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode mode) : StreamBuffer(){
+    File_Handle = new native_handle(path, mode, *this);
     if(offset == os::Cursor::npos){
         offset = os::Cursor::start;
         end_cursor = buffer + buffer_size;
     }
+}
+
+os::Ofstream::~Ofstream() noexcept{
+    this->close();
 }
 
 void os::Ofstream::seekp(os::Cursor pos_off) noexcept{
@@ -162,7 +185,7 @@ void os::Ofstream::seekp(os::Cursor pos_off) noexcept{
             (pos_off * static_cast<os::Cursor>(buffer_size))
         );
     SetFilePointerEx(
-        file_handle,
+        File_Handle->file_handle,
         aligned_pos,
         NULL,
         FILE_BEGIN
@@ -170,12 +193,12 @@ void os::Ofstream::seekp(os::Cursor pos_off) noexcept{
 }
 
 void os::Ofstream::flush(){
-    if(file_handle == INVALID_HANDLE_VALUE) return ;
+    if(File_Handle->file_handle == INVALID_HANDLE_VALUE) return ;
     this->seekp(offset); // just in case the filepointer is not at current offset
     DWORD written{};
     // while(current_cursor < end_cursor) *(current_cursor++) = '\0'; // overiding the leftover bytes
     BOOL state = WriteFile(
-        file_handle,
+        File_Handle->file_handle,
         buffer,
         buffer_size,
         &written,
@@ -194,7 +217,7 @@ void os::Ofstream::seek(os::Cursor position){
             (position / static_cast<os::Cursor>(buffer_size)) * static_cast<os::Cursor>(buffer_size)
         );
     BOOL state = SetFilePointerEx(
-        file_handle,
+        File_Handle->file_handle,
         aligned_pos,
         NULL,
         FILE_BEGIN
@@ -206,20 +229,16 @@ void os::Ofstream::seek(os::Cursor position){
 }
 
 void os::Ofstream::close(){
-    if(file_handle == INVALID_HANDLE_VALUE) return ;
+    if(File_Handle->file_handle == INVALID_HANDLE_VALUE) return ;
     std::size_t total_size = (static_cast<std::size_t>(offset) * buffer_size) + (current_cursor - buffer);
     flush();
     FILE_END_OF_FILE_INFO wflag{};
     wflag.EndOfFile.QuadPart = static_cast<LONGLONG>(total_size);
-    SetFileInformationByHandle(file_handle, FileEndOfFileInfo, &wflag, sizeof(wflag));
-    CloseHandle(file_handle);
-    file_handle = INVALID_HANDLE_VALUE;
+    SetFileInformationByHandle(File_Handle->file_handle, FileEndOfFileInfo, &wflag, sizeof(wflag));
+    CloseHandle(File_Handle->file_handle);
+    File_Handle->file_handle = INVALID_HANDLE_VALUE;
     current_cursor = end_cursor = buffer;
     offset = os::Cursor::npos;
-}
-
-os::Ofstream::~Ofstream(){
-    close();
 }
 
 void os::PRIVATE_DETAILS::ListDirs::refil(){
@@ -246,6 +265,14 @@ void os::PRIVATE_DETAILS::ListDirs::add(const wchar_t* data, std::size_t size){
     ::new(&content[len]) wchar_t*(entry);
     ::new(&content_size[len]) std::size_t(size);
     ++len;
+}
+
+namespace os::PRIVATE_DETAILS {
+    std::ostream& operator<<(std::ostream& printer_txt, const ListDirs& source) {
+        for(std::size_t i{}; i<source.len; ++i) printer_txt << os::GlobalFunctions::wide_to_ascii((source.content[i])).data <<
+                    "--------------------" << source.content_size[i] << '\n';
+        return printer_txt;
+    }
 }
 
 os::PRIVATE_DETAILS::ListDirs os::listdir(const wchar_t* path){
@@ -332,7 +359,7 @@ os::PRIVATE_DETAILS::ListDirs os::listdirH(const wchar_t* path){
     return temp;
 }
 
-os::Wchar_t os::getcwd() {
+os::PRIVATE_DETAILS::NativeChar os::getcwd() {
     DWORD buffer_size = GetCurrentDirectoryW(0, nullptr);
     if (buffer_size == 0) throw os::exceptions::SystemFailureError{};
     os::Wchar_t buffer{buffer_size + 1};
@@ -343,11 +370,11 @@ os::Wchar_t os::getcwd() {
     return buffer;
 }
 
-bool os::chwdir(const wchar_t* path){
+bool os::chwdir(const os::PRIVATE_DETAILS::native_char* path) noexcept{
     return SetCurrentDirectoryW(path);
 }
 
-bool os::fd_rename(const wchar_t* old_name, const wchar_t* new_name){
+bool os::fd_rename(const os::PRIVATE_DETAILS::native_char* old_name, const os::PRIVATE_DETAILS::native_char* new_name){
     return static_cast<bool>(::MoveFileExW(
         old_name,
         new_name,
@@ -355,7 +382,7 @@ bool os::fd_rename(const wchar_t* old_name, const wchar_t* new_name){
     ));
 }
 
-bool os::d_create(const wchar_t* path){
+bool os::d_create(const os::PRIVATE_DETAILS::native_char* path){
     if(!path) return false;
     return (CreateDirectoryW(
         path,
@@ -363,14 +390,14 @@ bool os::d_create(const wchar_t* path){
     )) ? true : false;
 }
 
-bool os::f_remove(const wchar_t* file){
+bool os::f_remove(const os::PRIVATE_DETAILS::native_char* file){
     if (!file) return false;
     return ((DeleteFileW(
         file
     ) == 0) ? false : true);
 }
 
-bool os::d_remove(const wchar_t* path){
+bool os::d_remove(const os::PRIVATE_DETAILS::native_char* path){
     if (!path) return false;
     return ((RemoveDirectoryW(
         path
@@ -378,3 +405,9 @@ bool os::d_remove(const wchar_t* path){
 }
 
 #endif
+
+#include <iostream>
+int main(){
+    os::fd_rename(L"D:\\__Projects__\\SuDOs\\LICENSE2", L"D:\\__Projects__\\SuDOs\\LICENSE");
+    return 0;
+}

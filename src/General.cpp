@@ -77,7 +77,7 @@ os::Ifstream::operator bool() const noexcept{
 std::size_t os::Ifstream::read(unsigned char* container, std::size_t bytes) noexcept{
     if(!is_open() || bytes == 0) return 0;
     std::size_t bytes_read{};
-    if(static_cast<bool>(flags & os::OpenMode::binary)){
+    if(static_cast<bool>(GetFlags() & os::OpenMode::binary)){
         while(bytes_read < bytes){
             if(current_cursor == end_cursor) if(!refil()) break;
             container[bytes_read++] = *current_cursor++;
@@ -106,7 +106,7 @@ std::size_t os::Ifstream::read(unsigned char* container, std::size_t bytes) noex
 
 unsigned char os::Ifstream::get(){
     if(!is_open()) throw os::exceptions::FileNotOpenError();
-    if(static_cast<bool>(flags & os::OpenMode::binary)){
+    if(static_cast<bool>(GetFlags() & os::OpenMode::binary)){
         if(current_cursor == end_cursor) if(!refil()) return EndOfFileEOF;
         return *current_cursor;
     }
@@ -145,18 +145,14 @@ IFSTREAM_OPERATO_OVERLOAD(unsigned long long)
 #undef IFSTREAM_OPERATO_OVERLOAD
 
 os::Ofstream& os::Ofstream::write(const unsigned char* container, std::size_t bytes){
-    #if !defined(__linux__)
-        if (file_handle == INVALID_HANDLE_VALUE) return *this;
-    #else
-        if (file_handle == -1) return *this;
-    #endif
+    if(!this->is_open()) return *this;
 
     auto write_byte = [&](unsigned char C){
             if(current_cursor == end_cursor) flush();
             *(current_cursor++) = C;
         };
 
-    if (static_cast<bool>(flags & os::OpenMode::binary)){
+    if (static_cast<bool>(GetFlags() & os::OpenMode::binary)){
         for(std::size_t i{}; i < bytes; ++i) write_byte(container[i]);
     }else{
         std::size_t i{};
@@ -208,22 +204,6 @@ os::Ofstream& os::Ofstream::operator<<(const char* buffer){
     return this->write(reinterpret_cast<const unsigned char*>(buffer), len);
 }
 
-// Working on version two
-
-os::PRIVATE_DETAILS::ListDirs::ListDirs() : content(nullptr), content_size(nullptr), len(0){}
-
-os::PRIVATE_DETAILS::ListDirs::ListDirs(ListDirs&& source) noexcept : content_size(source.content_size), content(source.content), len(source.len){
-    source.content = nullptr;
-    source.content_size = nullptr;
-    source.len = 0;
-}
-
-os::PRIVATE_DETAILS::ListDirs::~ListDirs() noexcept{
-    while(len > 0) ::operator delete(content[--len]);
-    ::operator delete(content);
-    ::operator delete(content_size);
-}
-
 #define OPERATOR_OVERLOAD_FUNC_DEFINITIONS(type)                                            \
     os::Ofstream& os::Ofstream::operator<<(type buffer){                                           \
         return this->write(reinterpret_cast<const unsigned char*>(&buffer), sizeof(type));  \
@@ -243,26 +223,23 @@ OPERATOR_OVERLOAD_FUNC_DEFINITIONS(unsigned long long)
 
 #undef OPERATOR_OVERLOAD_FUNC_DEFINITIONS
 
-bool os::f_copy(const char* original, const char* path){
-    os::Ifstream copy_from{original, os::OpenMode::binary | os::OpenMode::read | os::OpenMode::share_read};
-    os::Ofstream copy_to{path, os::OpenMode::binary | os::OpenMode::write | os::OpenMode::new_file | os::OpenMode::share_none};
-    if(!copy_from || !copy_to) return false;
+// Working on Version 2
 
-    unsigned char cb[COPY_BUFFER_SIZE] = {};
-    auto func = [&](std::size_t range){
-        try{
-            copy_to.write(cb, range);
-        }catch(...){
-            throw ;
-        }
-    };
-    std::size_t read;
-    while ((read = copy_from.read(cb, COPY_BUFFER_SIZE)) == COPY_BUFFER_SIZE) func(read);
-    func(read);
-    return true;
+os::PRIVATE_DETAILS::ListDirs::ListDirs() : content(nullptr), content_size(nullptr), len(0){}
+
+os::PRIVATE_DETAILS::ListDirs::ListDirs(ListDirs&& source) noexcept : content_size(source.content_size), content(source.content), len(source.len){
+    source.content = nullptr;
+    source.content_size = nullptr;
+    source.len = 0;
 }
 
-bool os::f_copy(const wchar_t* original, const wchar_t* path){
+os::PRIVATE_DETAILS::ListDirs::~ListDirs() noexcept{
+    while(len > 0) ::operator delete(content[--len]);
+    ::operator delete(content);
+    ::operator delete(content_size);
+}
+
+bool os::f_copy(const os::PRIVATE_DETAILS::native_char* original, const os::PRIVATE_DETAILS::native_char* path){
     os::Ifstream copy_from{original, os::OpenMode::binary | os::OpenMode::read | os::OpenMode::share_read};
     os::Ofstream copy_to{path, os::OpenMode::binary | os::OpenMode::write | os::OpenMode::new_file | os::OpenMode::share_none};
     if(!copy_from || !copy_to) return false;

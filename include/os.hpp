@@ -1,5 +1,6 @@
 #if !defined(OS_IMPLEMENTATION_HPP)
 #define OS_IMPLEMENTATION_HPP
+#endif
 
 #if !defined(PAGE_BUFFER_SIZE)
 #define PAGE_BUFFER_SIZE 4096
@@ -30,7 +31,6 @@
 #include <cstdint>
 #include <cstddef>
 #include <ostream>
-
 
 namespace os{
     enum class Cursor : std::size_t{start = static_cast<std::size_t>(0),
@@ -377,109 +377,67 @@ namespace os::GlobalFunctions{
     Char wide_to_ascii(const wchar_t* wide_str);
 }
 
-class StreamBuffer{
-    protected:
-        static constexpr std::uint32_t buffer_size = (PAGE_BUFFER_SIZE % 4096 == 0) ? PAGE_BUFFER_SIZE : 4096;
-    protected:
-        unsigned char* buffer;
-        unsigned char* current_cursor;
-        unsigned char* end_cursor;
-        os::Cursor offset;
-    public:
-        StreamBuffer();
-        ~StreamBuffer();
-};
-
-
-
-#if defined(_WIN32) || defined(_WIN64)
-    #ifndef WIN32_LEAN_AND_MEAN
-        #define WIN32_LEAN_AND_MEAN
+namespace os::PRIVATE_DETAILS{
+    #if defined(__linux__)
+        #define OS_PLATFORM_CODE 2
+        using native_char = char;
+        using NativeChar  = os::Char;
+    #elif defined(_WIN32) || defined(_WIN64)
+        #define OS_PLATFORM_CODE 1    
+        using native_char = wchar_t;
+        using NativeChar  = os::Wchar_t;
+    #else
+        #error "Unsupported operating system: ListDirs & NativeChars only supports Linux (__linux__) and Windows (_WIN32/_WIN64)."
     #endif
-    #ifndef NOMINMAX
-        #define NOMINMAX
-    #endif
-    #include <Windows.h>
 
-    namespace FileStream{
-        // FileStream class for Windows
-        class WindowsStreamBuffer : public StreamBuffer{
-            protected:
-                HANDLE file_handle;
-                os::OpenMode flags;
-            public:
-                WindowsStreamBuffer();
-                WindowsStreamBuffer(const char* file, os::OpenMode method);
-                WindowsStreamBuffer(const wchar_t* file, os::OpenMode method);
-                ~WindowsStreamBuffer();
-
-                void open(const char* path, os::OpenMode mode);
-                void open(const wchar_t* path, os::OpenMode mode);
-                void close();
-
-                // Stream state
-                [[nodiscard]] bool is_open() const;
-
-                // Stream Modification
-                bool refil(bool update = true) noexcept;
-        };
-    }
-
-#elif defined(__linux__)
-        #ifndef _GNU_SOURCE
-            #define _GNU_SOURCE
-        #endif
-    #include <sys/mman.h>
-    #include <sys/stat.h>
-    #include <dirent.h>
-    #include <unistd.h>
-    #include <fcntl.h>
-    #include <cerrno>
-
-    #define _FILE_OFFSET_BITS 64
-
-    namespace FileStream{
-        // FileStream class for Linux/Debian Enviroments
-        class LinuxStreamBuffer : public StreamBuffer{
-            protected:
-                int file_handle;
-                os::OpenMode flags;
-                unsigned char padding[3] = {}; // currently, we have three bytes of padding, can be useful in the future for additional flag tracking
-            public:
-                LinuxStreamBuffer();
-                LinuxStreamBuffer(const char* file, os::OpenMode method);
-                LinuxStreamBuffer(const wchar_t* file, os::OpenMode method);
-                ~LinuxStreamBuffer() noexcept;
-
-                void open(const char* path, os::OpenMode method);
-                void open(const wchar_t* path, os::OpenMode method);
-                void close();
-
-                // Stream state
-                [[nodiscard]] bool is_open() const;
-
-                // Stream Modification
-                bool refil(bool update = true) noexcept;
-        };
-    }
+    class StreamBuffer{
+        protected:
+            struct native_handle;
+            native_handle* File_Handle;
+            unsigned char* current_cursor;
+            unsigned char* end_cursor;
+            unsigned char* buffer;
+            os::Cursor offset;
+        protected:
+            static constexpr std::uint32_t buffer_size = (PAGE_BUFFER_SIZE % 4096 == 0) ? PAGE_BUFFER_SIZE : 4096;
+            // Stream State
+            [[nodiscard]] bool is_open() const noexcept;
     
-#endif
+            // Stream Modification
+            [[nodiscard]] bool refil(bool update = true) noexcept;
+
+            os::OpenMode GetFlags() const noexcept;
+        public:
+            StreamBuffer();
+            ~StreamBuffer();
+    };
+
+    struct ListDirs{
+        std::size_t*    content_size;
+        native_char**   content;
+        std::size_t     len;
+
+        ListDirs();
+        ~ListDirs() noexcept;
+        ListDirs(const ListDirs& source)                = delete;
+        ListDirs(ListDirs&& source) noexcept;
+        ListDirs& operator=(const ListDirs& source)     = delete;
+        ListDirs& operator=(ListDirs&& source) noexcept = delete;
+
+        void add(const native_char* data, std::size_t size);
+        
+        friend std::ostream& operator<<(std::ostream& printer_txt, const ListDirs& source);
+
+        private:
+            void refil();
+    };
+}
 
 namespace os{
-
-    class Ifstream :
-    #if defined(_WIN32) || defined(_WIN64)
-        public FileStream::WindowsStreamBuffer
-    #else 
-        public FileStream::LinuxStreamBuffer
-    #endif
-    {
+    class Ifstream :public os::PRIVATE_DETAILS::StreamBuffer{
         public:
-            Ifstream() = default;
-            Ifstream(const char* path, os::OpenMode mode = os::OpenMode::read | os::OpenMode::binary);
-            #if defined(_WIN32) || defined(_WIN64)
-                Ifstream(const wchar_t* path, os::OpenMode mode = os::OpenMode::read | os::OpenMode::binary);
-            #endif
+            Ifstream();
+            Ifstream(const os::PRIVATE_DETAILS::native_char*, os::OpenMode mode = os::OpenMode::read | os::OpenMode::binary);
             ~Ifstream() = default;
 
             Ifstream(const Ifstream&) = delete;
@@ -511,26 +469,17 @@ namespace os{
             os::Cursor tell() const;
 
             static constexpr unsigned char EndOfFileEOF = -1;
-            };
-    
-    class Ofstream :
-    #if defined(_WIN32) || defined(_WIN64)
-        public FileStream::WindowsStreamBuffer
-    #else 
-        public FileStream::LinuxStreamBuffer
-    #endif
-    {
+    };
+
+    class Ofstream : public os::PRIVATE_DETAILS::StreamBuffer{
         private:
             void seekp(os::Cursor pos_off) noexcept;
             void flush();
 
         public:
-            Ofstream() = default;
-            Ofstream(const char* path, os::OpenMode mode = os::OpenMode::write | os::OpenMode::binary | os::OpenMode::new_file);
-            #if defined(_WIN32) || defined(_WIN64)
-                Ofstream(const wchar_t* path, os::OpenMode mode = os::OpenMode::write | os::OpenMode::binary | os::OpenMode::new_file);
-            #endif
-            ~Ofstream();
+            Ofstream();
+            Ofstream(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode mode = os::OpenMode::write | os::OpenMode::binary | os::OpenMode::new_file);
+            ~Ofstream() noexcept;
 
             Ofstream(const Ofstream&) = delete;
             Ofstream(Ofstream&&) noexcept = delete;
@@ -566,84 +515,20 @@ namespace os{
 
             // Public Vars
             static constexpr unsigned char EndOfFileEOF = -1;
-            };
-    
-    }
-
-// version two functions
-
-// Private Data
-namespace os::PRIVATE_DETAILS{
-    struct ListDirs{
-        std::size_t*    content_size;
-        #if defined(__linux__)
-            char** content;
-        #else
-            wchar_t**       content;
-        #endif
-        std::size_t     len;
-
-        ListDirs();
-        ~ListDirs() noexcept;
-
-        ListDirs(const ListDirs& source)                = delete;
-        ListDirs(ListDirs&& source) noexcept;
-        ListDirs& operator=(const ListDirs& source)     = delete;
-        ListDirs& operator=(ListDirs&& source) noexcept = delete;
-
-        #if defined(__linux__)
-            void add(const char* data, std::size_t size);s
-        #else
-            void add(const wchar_t* data, std::size_t size);
-        #endif
-
-        friend std::ostream& operator<<(std::ostream& printer_txt, const ListDirs& source){
-            #if defined(__linux__)
-                for(std::size_t i{}; i<source.len; ++i) printer_txt << source.content[i] <<
-                    "--------------------" << source.content_size[i] << '\n';
-                return printer_txt;
-            #else
-                for(std::size_t i{}; i<source.len; ++i) printer_txt << os::GlobalFunctions::wide_to_ascii((source.content[i])).data <<
-                    "--------------------" << source.content_size[i] << '\n';
-                return printer_txt;
-            #endif
-    }
-
-        private:
-            void refil();
     };
 }
 
-
+// Version Two
 namespace os{
-    #if defined(_WIN32) || defined(_WIN64)
-        os::Wchar_t getcwd();
-        [[nodiscard]] bool chwdir(const wchar_t* path);
-        os::PRIVATE_DETAILS::ListDirs listdir(const wchar_t* path = os::getcwd().data);
-        os::PRIVATE_DETAILS::ListDirs listdirF(const wchar_t* path = os::getcwd().data);
-        os::PRIVATE_DETAILS::ListDirs listdirD(const wchar_t* path = os::getcwd().data);
-        os::PRIVATE_DETAILS::ListDirs listdirH(const wchar_t* path = os::getcwd().data);
-        [[nodiscard]] bool fd_rename(const wchar_t* old_name, const wchar_t* new_name);
-        [[nodiscard]] bool d_create(const wchar_t* path);
-
-        [[nodiscard]] bool f_remove(const wchar_t* file);
-        [[nodiscard]] bool d_remove(const wchar_t* file);
-        #else
-        os::Char getcwd();
-        [[nodiscard]] bool chwdir(const char* path);
-        os::PRIVATE_DETAILS::ListDirs listdir(const char* path = os::getcwd().data);
-        os::PRIVATE_DETAILS::ListDirs listdirF(const char* path = os::getcwd().data);
-        os::PRIVATE_DETAILS::ListDirs listdirD(const char* path = os::getcwd().data);
-        os::PRIVATE_DETAILS::ListDirs listdirH(const char* path = os::getcwd().data);
-        [[nodiscard]] bool fd_rename(const char* old_name, const char* new_name);
-        [[nodiscard]] bool d_create(const char* path);
-
-        [[nodiscard]] bool f_remove(const char* file);
-        [[nodiscard]] bool d_remove(const char* file);
-    #endif
-    
-    [[nodiscard]] bool f_copy(const char* original, const char* path);
-    [[nodiscard]] bool f_copy(const wchar_t* original, const wchar_t* path);
-    
-} 
-#endif // OS_IMPLEMENTATION_HPP
+    os::PRIVATE_DETAILS::NativeChar getcwd();
+    [[nodiscard]] bool chwdir(const os::PRIVATE_DETAILS::native_char* path) noexcept;
+    os::PRIVATE_DETAILS::ListDirs listdir(const os::PRIVATE_DETAILS::native_char* path = os::getcwd().data);
+    os::PRIVATE_DETAILS::ListDirs listdirF(const os::PRIVATE_DETAILS::native_char* path = os::getcwd().data);
+    os::PRIVATE_DETAILS::ListDirs listdirD(const os::PRIVATE_DETAILS::native_char* path = os::getcwd().data);
+    os::PRIVATE_DETAILS::ListDirs listdirH(const os::PRIVATE_DETAILS::native_char* path = os::getcwd().data);
+    [[nodiscard]] bool fd_rename(const os::PRIVATE_DETAILS::native_char* old_name, const os::PRIVATE_DETAILS::native_char* new_name);
+    [[nodiscard]] bool d_create(const os::PRIVATE_DETAILS::native_char* path);
+    [[nodiscard]] bool f_remove(const os::PRIVATE_DETAILS::native_char* file);
+    [[nodiscard]] bool d_remove(const os::PRIVATE_DETAILS::native_char* file);
+    [[nodiscard]] bool f_copy(const os::PRIVATE_DETAILS::native_char* original, const os::PRIVATE_DETAILS::native_char* path);
+}

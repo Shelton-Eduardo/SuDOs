@@ -9,18 +9,6 @@
 #endif
 #include <Windows.h>
 
-os::PRIVATE_DETAILS::StreamBuffer::StreamBuffer() : File_Handle(nullptr){
-    buffer = static_cast<unsigned char*>(VirtualAlloc(
-        NULL,
-        buffer_size,
-        MEM_COMMIT | MEM_RESERVE,
-        PAGE_READWRITE
-    ));
-    if(!buffer) throw os::exceptions::BufferFailure{};
-    end_cursor = current_cursor = buffer;
-    offset = os::Cursor::npos;
-}
-
 struct os::PRIVATE_DETAILS::StreamBuffer::native_handle{
     HANDLE file_handle;
     os::OpenMode flags;
@@ -33,6 +21,19 @@ struct os::PRIVATE_DETAILS::StreamBuffer::native_handle{
     void open(const native_char* file, os::OpenMode mode, StreamBuffer& owner);
     void close() noexcept;
 };
+
+os::PRIVATE_DETAILS::StreamBuffer::StreamBuffer() : File_Handle(nullptr){
+    buffer = static_cast<unsigned char*>(VirtualAlloc(
+        NULL,
+        buffer_size,
+        MEM_COMMIT | MEM_RESERVE,
+        PAGE_READWRITE
+    ));
+    if(!buffer) throw os::exceptions::BufferFailure{};
+    end_cursor = current_cursor = buffer;
+    offset = os::Cursor::npos;
+    File_Handle = new native_handle();
+}
 
 os::PRIVATE_DETAILS::StreamBuffer::~StreamBuffer(){
     if(buffer){
@@ -109,6 +110,8 @@ void os::PRIVATE_DETAILS::StreamBuffer::native_handle::open(const native_char* f
 
 void os::PRIVATE_DETAILS::StreamBuffer::native_handle::close() noexcept{
     if(file_handle != INVALID_HANDLE_VALUE) CloseHandle(file_handle);
+    file_handle = INVALID_HANDLE_VALUE;
+    flags = os::OpenMode(0b0000'0000);
 }
 
 bool os::PRIVATE_DETAILS::StreamBuffer::is_open() const noexcept{
@@ -146,7 +149,19 @@ bool os::PRIVATE_DETAILS::StreamBuffer::refil(bool update) noexcept{
 os::Ifstream::Ifstream() : StreamBuffer(){}
 
 os::Ifstream::Ifstream(const os::PRIVATE_DETAILS::native_char* file, os::OpenMode mode) : StreamBuffer(){
-    File_Handle = new native_handle(file, mode, *this);
+    this->open(file, mode);
+}
+
+void os::Ifstream::open(const os::PRIVATE_DETAILS::native_char* file, os::OpenMode flags){
+    if(File_Handle->file_handle != INVALID_HANDLE_VALUE) return;
+    flags = (flags & ~(os::OpenMode::write | os::OpenMode::append | os::OpenMode::new_file)) | os::OpenMode::read;
+    File_Handle->open(file, flags, *this);
+}
+
+void os::Ifstream::close(){
+    File_Handle->close();
+    current_cursor = end_cursor = buffer;
+    offset = os::Cursor::npos;
 }
 
 void os::Ifstream::seek(os::Cursor position){
@@ -168,8 +183,13 @@ void os::Ifstream::seek(os::Cursor position){
 os::Ofstream::Ofstream() : StreamBuffer(){}
 
 os::Ofstream::Ofstream(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode mode) : StreamBuffer(){
-    File_Handle = new native_handle();
-    File_Handle->open(path, mode, *this);
+    this->open(path, mode);
+}
+
+void os::Ofstream::open(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode flags){
+    if(File_Handle->file_handle != INVALID_HANDLE_VALUE) return;
+    flags = flags | os::OpenMode::write | os::OpenMode::read;
+    File_Handle->open(path, flags, *this);
     if(offset == os::Cursor::npos){
         offset = os::Cursor::start;
         end_cursor = buffer + buffer_size;
@@ -212,6 +232,8 @@ void os::Ofstream::flush(){
 }
 
 void os::Ofstream::seek(os::Cursor position){
+    if(!is_open()) throw os::exceptions::FileNotOpenError();
+    if(!static_cast<bool>(GetFlags() & os::OpenMode::read)) throw os::exceptions::FileSeekError{"FILE NOT OPEN FOR SEEKING OPERATIONS, PLEASE OPEN IT ALONGSIDE READ MODE FLAG"};
     flush();
     LARGE_INTEGER aligned_pos{};
         aligned_pos.QuadPart = static_cast<LONGLONG>(
@@ -240,6 +262,7 @@ void os::Ofstream::close(){
     File_Handle->file_handle = INVALID_HANDLE_VALUE;
     current_cursor = end_cursor = buffer;
     offset = os::Cursor::npos;
+    File_Handle->close();
 }
 
 void os::PRIVATE_DETAILS::ListDirs::refil(){

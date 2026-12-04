@@ -98,6 +98,10 @@ namespace os{
         return static_cast<OpenMode>(static_cast<std::uint8_t>(lhs) & static_cast<std::uint8_t>(rhs));
     }
 
+    constexpr OpenMode operator~(OpenMode lhs) noexcept{
+        return static_cast<OpenMode>(~static_cast<std::uint8_t>(lhs));
+    }
+
     constexpr OpenMode operator>>(OpenMode lhs, int bitshift) noexcept {
         return static_cast<OpenMode>(static_cast<std::uint8_t>(lhs) >> bitshift);
     }
@@ -437,8 +441,9 @@ namespace os{
     class Ifstream :public os::PRIVATE_DETAILS::StreamBuffer{
         public:
             Ifstream();
-            Ifstream(const os::PRIVATE_DETAILS::native_char*, os::OpenMode mode = os::OpenMode::read | os::OpenMode::binary);
+            Ifstream(const os::PRIVATE_DETAILS::native_char*, os::OpenMode mode = os::OpenMode::read | os::OpenMode::binary | os::OpenMode::share_all);
             ~Ifstream() = default;
+            void open(const os::PRIVATE_DETAILS::native_char* file, os::OpenMode flags);
 
             Ifstream(const Ifstream&) = delete;
             Ifstream(Ifstream&&) noexcept = delete;
@@ -467,6 +472,7 @@ namespace os{
             // Stream Positioning
             void seek(os::Cursor position);
             os::Cursor tell() const;
+            void close();
 
             static constexpr unsigned char EndOfFileEOF = -1;
     };
@@ -478,8 +484,9 @@ namespace os{
 
         public:
             Ofstream();
-            Ofstream(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode mode = os::OpenMode::write | os::OpenMode::binary | os::OpenMode::new_file);
+            Ofstream(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode mode = os::OpenMode::read_write | os::OpenMode::binary | os::OpenMode::new_file | os::OpenMode::share_read);
             ~Ofstream() noexcept;
+            void open(const os::PRIVATE_DETAILS::native_char* file, os::OpenMode flags);
 
             Ofstream(const Ofstream&) = delete;
             Ofstream(Ofstream&&) noexcept = delete;

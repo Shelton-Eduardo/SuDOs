@@ -168,7 +168,8 @@ void os::Ifstream::seek(os::Cursor position){
 os::Ofstream::Ofstream() : StreamBuffer(){}
 
 os::Ofstream::Ofstream(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode mode) : StreamBuffer(){
-    File_Handle = new native_handle(path, mode, *this);
+    File_Handle = new native_handle();
+    File_Handle->open(path, mode, *this);
     if(offset == os::Cursor::npos){
         offset = os::Cursor::start;
         end_cursor = buffer + buffer_size;

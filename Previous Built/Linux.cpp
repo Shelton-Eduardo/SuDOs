@@ -196,7 +196,9 @@ void os::Ifstream::seek(os::Cursor position){
     offset = position / static_cast<os::Cursor>(buffer_size);
 }
 
-os::Ofstream::Ofstream(const char* path, os::OpenMode mode) : LinuxStreamBuffer(path, mode){
+os::Ofstream::Ofstream(const char* path, os::OpenMode mode) : LinuxStreamBuffer(){
+    File_Handle = new native_handle();
+    File_Handle->open(path, mode, *this);
     if(offset == os::Cursor::npos){
         offset = os::Cursor::start;
         end_cursor = buffer + buffer_size;

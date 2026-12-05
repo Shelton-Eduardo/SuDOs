@@ -124,7 +124,7 @@ void os::PRIVATE_DETAILS::StreamBuffer::native_handle::open(const native_char* f
         const off_t setoffset = file_size - (file_size % buffer_size);
         owner.offset = static_cast<os::Cursor>(file_size / buffer_size);
         if (::lseek(file_handle, setoffset, SEEK_SET) == -1) throw os::exceptions::FileSeekError();
-        if ((file_size % buffer_size) > 0) owner.refil(false);
+        if ((file_size % buffer_size) > 0) (void)owner.refil(false);
 
         owner.current_cursor = owner.buffer + (file_size % buffer_size);
         owner.end_cursor = owner.buffer + buffer_size;
@@ -180,6 +180,8 @@ bool os::PRIVATE_DETAILS::StreamBuffer::refil(bool update) noexcept{
     end_cursor = buffer + read;
     return true;
 }
+
+os::Ifstream::Ifstream() : StreamBuffer(){}
 
 os::Ifstream::Ifstream(const os::PRIVATE_DETAILS::native_char* file, os::OpenMode mode) : StreamBuffer(){
     this->open(file, mode);

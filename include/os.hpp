@@ -438,6 +438,11 @@ namespace os::PRIVATE_DETAILS{
 }
 
 namespace os{
+    using native_char = os::PRIVATE_DETAILS::native_char;
+}
+
+
+namespace os{
     class Ifstream :public os::PRIVATE_DETAILS::StreamBuffer{
         public:
             Ifstream();

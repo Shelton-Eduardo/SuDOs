@@ -1,6 +1,6 @@
 #if !defined(OS_IMPLEMENTATION_HPP)
 #define OS_IMPLEMENTATION_HPP
-#endif
+
 
 #if !defined(PAGE_BUFFER_SIZE)
 #define PAGE_BUFFER_SIZE 4096
@@ -544,3 +544,5 @@ namespace os{
     [[nodiscard]] bool d_remove(const os::PRIVATE_DETAILS::native_char* file);
     [[nodiscard]] bool f_copy(const os::PRIVATE_DETAILS::native_char* original, const os::PRIVATE_DETAILS::native_char* path);
 }
+
+#endif

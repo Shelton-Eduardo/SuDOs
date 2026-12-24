@@ -1,7 +1,6 @@
 #if !defined(OS_IMPLEMENTATION_HPP)
 #define OS_IMPLEMENTATION_HPP
 
-
 #if !defined(PAGE_BUFFER_SIZE)
 #define PAGE_BUFFER_SIZE 4096
 #endif
@@ -16,6 +15,18 @@
 
 #ifndef MAX_GET_RANGE
     #define MAX_GET_RANGE 30
+#endif
+
+#ifndef MAX_DIGITS
+    #define MAX_DIGITS 25
+#endif
+
+#ifndef FRACTIONAL_SIGN
+    #define FRACTIONAL_SIGN '.'
+#endif
+
+#ifndef FRACTIONAL_MAX
+    #define FRACTIONAL_MAX 6
 #endif
 
 #ifndef MAX_PATH_SIZE

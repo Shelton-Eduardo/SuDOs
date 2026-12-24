@@ -123,6 +123,123 @@ os::Cursor os::Ifstream::tell() const{
     return (offset * static_cast<os::Cursor>(buffer_size)) + static_cast<os::Cursor>(current_cursor - buffer);
 }
 
+// Working ↓
+
+namespace {
+    class Stack{
+        private:
+            char digits[MAX_DIGITS];
+            std::uint8_t counter;
+        public:
+            Stack() : counter(0){}
+            explicit operator bool() noexcept;
+            bool push(char digit) noexcept;
+            char pop() noexcept;
+
+            friend std::ostream& operator<<(std::ostream& printer, const Stack& source){
+                std::uint8_t counter = source.counter;
+                while(counter > 0) printer << source.digits[--counter];
+                printer << std::endl;
+                return printer;
+            }
+    };
+
+    char digitToChar(std::uint8_t num) noexcept{
+        switch (num){
+            case 0:
+                return '0';
+            case 1:
+                return '1';
+            case 2:
+                return '2';
+            case 3:
+                return '3';
+            case 4:
+                return '4';
+            case 5:
+                return '5';
+            case 6:
+                return '6';
+            case 7:
+                return '7';
+            case 8:
+                return '8';
+            case 9:
+                return '9';
+            case 10:
+                return '-';
+            case 11:
+                return FRACTIONAL_SIGN;
+            default:
+                return '-';
+        }
+    }
+
+    std::size_t power(std::size_t base, std::size_t expo) noexcept{
+        std::size_t temp{1};
+        while(expo > 0){
+            temp*=base;
+            --expo;
+        }return temp;
+    }
+
+    template <typename NUM>
+        requires std::is_arithmetic_v<NUM>
+    auto absolute_value(NUM num) noexcept{
+        if constexpr (std::is_floating_point_v<NUM>) return (num < 0) ? -static_cast<double>(num) : static_cast<double>(num);
+        else return (num < 0) ? -static_cast<std::size_t>(num) : static_cast<std::size_t>(num);
+    }
+
+    template <typename T>
+        requires std::is_arithmetic_v<T>
+    Stack numToChars(T number) noexcept{
+        bool flag = (number < 0) ? true : false;
+        Stack digits;
+        if constexpr(!std::is_floating_point_v<T>){
+            number = absolute_value(number);
+            do{
+                digits.push(digitToChar(number % 10));
+                number /= 10;
+            }while(number != 0);
+            if(flag) digits.push(digitToChar(10));
+        } else{
+            std::size_t integer_part{absolute_value(number)};
+            std::size_t fractional_part{(absolute_value(number) - integer_part)*power(10, FRACTIONAL_MAX)};
+            std::size_t count{};
+            do{
+                digits.push(digitToChar(fractional_part % 10));
+                fractional_part /= 10;
+                ++count;
+            }while(fractional_part != 0 && count < FRACTIONAL_MAX);
+            digits.push(digitToChar(11));
+            do{
+                digits.push(digitToChar(integer_part % 10));
+                integer_part /= 10;
+            }while(integer_part != 0);
+            if(flag) digits.push(digitToChar(10));
+        }
+        return digits;
+    }
+
+    bool Stack::push(char digit) noexcept{
+        if (counter < MAX_DIGITS){
+            digits[counter++] = digit;
+            return true;
+        }return false;
+    }
+
+    char Stack::pop() noexcept{
+        if(counter == 0) return '\0';
+        return digits[--counter];
+    }
+
+    Stack::operator bool() noexcept{
+        return counter != 0;
+    }
+}
+
+// Working ↑
+
 #define IFSTREAM_OPERATO_OVERLOAD(type)                                     \
     os::Ifstream& os::Ifstream::operator>>(type& container){                \
         (void)read(reinterpret_cast<unsigned char*>(&container), sizeof(type));   \
@@ -256,4 +373,14 @@ bool os::f_copy(const os::PRIVATE_DETAILS::native_char* original, const os::PRIV
     while ((read = copy_from.read(cb, COPY_BUFFER_SIZE)) == COPY_BUFFER_SIZE) func(read);
     func(read);
     return true;
+}
+
+
+#include <iostream>
+int main(){
+    std::cout << numToChars(-5215) << std::endl;
+    std::cout << numToChars(5215) << std::endl;
+    std::cout << numToChars(-12.558) << std::endl;
+    std::cout << numToChars(12.558) << std::endl;
+    return 0;
 }

@@ -1,4 +1,5 @@
 #include "os.hpp"
+#include <iostream>
 
 os::Wchar_t::Wchar_t(std::size_t len){
     data = static_cast<wchar_t*>(::operator new(sizeof(wchar_t)*len));
@@ -128,20 +129,17 @@ os::Cursor os::Ifstream::tell() const{
 namespace {
     class Stack{
         private:
-            char digits[MAX_DIGITS];
+            char digits[MAX_DIGITS+1]{};
             std::uint8_t counter;
         public:
             Stack() : counter(0){}
             explicit operator bool() noexcept;
             bool push(char digit) noexcept;
             char pop() noexcept;
-
-            friend std::ostream& operator<<(std::ostream& printer, const Stack& source){
-                std::uint8_t counter = source.counter;
-                while(counter > 0) printer << source.digits[--counter];
-                printer << std::endl;
-                return printer;
+            std::size_t len() const noexcept{
+                return counter;
             }
+            char* retrieve() noexcept;
     };
 
     char digitToChar(std::uint8_t num) noexcept{
@@ -203,8 +201,8 @@ namespace {
             }while(number != 0);
             if(flag) digits.push(digitToChar(10));
         } else{
-            std::size_t integer_part{absolute_value(number)};
-            std::size_t fractional_part{(absolute_value(number) - integer_part)*power(10, FRACTIONAL_MAX)};
+            std::size_t integer_part{static_cast<std::size_t>(absolute_value(number))};
+            std::size_t fractional_part{std::size_t((absolute_value(number) - integer_part)*power(10, FRACTIONAL_MAX))};
             std::size_t count{};
             do{
                 digits.push(digitToChar(fractional_part % 10));
@@ -235,6 +233,15 @@ namespace {
 
     Stack::operator bool() noexcept{
         return counter != 0;
+    }
+
+    char* Stack::retrieve() noexcept{
+        std::uint8_t target;
+        for(std::uint8_t i{}; i<counter; ++i){
+            target = counter-1-i;
+            if(i >= target) break;
+            std::swap(digits[i], digits[target]);
+        }return digits;
     }
 }
 
@@ -296,7 +303,7 @@ os::Ofstream& os::Ofstream::write(const unsigned char* container, std::size_t by
                     break;
             }
         }
-        write_byte('\n');
+        write_byte(DELIMITER_CHAR);
     }
     return *this;
 }
@@ -321,9 +328,11 @@ os::Ofstream& os::Ofstream::operator<<(const char* buffer){
     return this->write(reinterpret_cast<const unsigned char*>(buffer), len);
 }
 
-#define OPERATOR_OVERLOAD_FUNC_DEFINITIONS(type)                                            \
-    os::Ofstream& os::Ofstream::operator<<(type buffer){                                           \
-        return this->write(reinterpret_cast<const unsigned char*>(&buffer), sizeof(type));  \
+#define OPERATOR_OVERLOAD_FUNC_DEFINITIONS(type)                                                                                               \
+    os::Ofstream& os::Ofstream::operator<<(type number){                                                                                        \
+        if (static_cast<bool>(GetFlags() & os::OpenMode::binary)) return this->write(reinterpret_cast<unsigned char*>(&number), sizeof(number)); \
+        Stack buffer{numToChars(number)};                                                                                                         \
+        return this->write(buffer.retrieve(), buffer.len());                                                                                       \
     }
 
 OPERATOR_OVERLOAD_FUNC_DEFINITIONS(long double)
@@ -376,11 +385,20 @@ bool os::f_copy(const os::PRIVATE_DETAILS::native_char* original, const os::PRIV
 }
 
 
-#include <iostream>
 int main(){
-    std::cout << numToChars(-5215) << std::endl;
-    std::cout << numToChars(5215) << std::endl;
-    std::cout << numToChars(-12.558) << std::endl;
-    std::cout << numToChars(12.558) << std::endl;
+    os::Ofstream file(L"Text.bin");
+    os::Ofstream file2(L"Binary.bin", os::OpenMode::binary);
+    file << 15;
+    file2 << 15;
+
+    file << -15;
+    file2 << -15;
+
+    file << 15.58;
+    file2 << 15.58;
+
+    file << -15.58;
+    file2 << -15.58;
+    std::cout << "Done";
     return 0;
 }

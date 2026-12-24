@@ -25,6 +25,10 @@
     #define FRACTIONAL_SIGN '.'
 #endif
 
+#ifndef DELIMITER_CHAR
+    #define DELIMITER_CHAR ' '
+#endif
+
 #ifndef FRACTIONAL_MAX
     #define FRACTIONAL_MAX 6
 #endif
@@ -42,6 +46,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <ostream>
+#include <utility>
 
 namespace os{
     enum class Cursor : std::size_t{start = static_cast<std::size_t>(0),
@@ -457,7 +462,7 @@ namespace os{
     class Ifstream :public os::PRIVATE_DETAILS::StreamBuffer{
         public:
             Ifstream();
-            Ifstream(const os::PRIVATE_DETAILS::native_char*, os::OpenMode mode = os::OpenMode::read | os::OpenMode::binary | os::OpenMode::share_all);
+            Ifstream(const os::PRIVATE_DETAILS::native_char*, os::OpenMode mode = os::OpenMode::read | os::OpenMode::share_all);
             ~Ifstream() = default;
             void open(const os::PRIVATE_DETAILS::native_char* file, os::OpenMode flags);
 
@@ -500,7 +505,7 @@ namespace os{
 
         public:
             Ofstream();
-            Ofstream(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode mode = os::OpenMode::read_write | os::OpenMode::binary | os::OpenMode::new_file | os::OpenMode::share_read);
+            Ofstream(const os::PRIVATE_DETAILS::native_char* path, os::OpenMode mode = os::OpenMode::read_write | os::OpenMode::new_file | os::OpenMode::share_read);
             ~Ofstream() noexcept;
             void open(const os::PRIVATE_DETAILS::native_char* file, os::OpenMode flags);
 

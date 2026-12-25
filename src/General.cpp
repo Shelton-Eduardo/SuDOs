@@ -1,5 +1,4 @@
 #include "os.hpp"
-#include <iostream>
 
 os::Wchar_t::Wchar_t(std::size_t len){
     data = static_cast<wchar_t*>(::operator new(sizeof(wchar_t)*len));
@@ -82,22 +81,25 @@ std::size_t os::Ifstream::read(unsigned char* container, std::size_t bytes) noex
         while(bytes_read < bytes){
             if(current_cursor == end_cursor) if(!refil()) break;
             container[bytes_read++] = *current_cursor++;
-            }
+        }
     }else{
         while(bytes_read < bytes){
             if(current_cursor == end_cursor) if(!refil()) break;
             if(*current_cursor == '\r'){
-                if((current_cursor+1) == end_cursor){
+                ++current_cursor;
+                if(current_cursor == end_cursor){
                     if(!refil()){
-                        container[bytes_read++] = '\n';
+                        container[bytes_read++] = '\r';
                         break;
-                    }if(*(current_cursor+1) == '\n'){
-                        container[bytes_read++] = '\n';
-                        current_cursor+=2;
-                        continue;
-                    }container[bytes_read++] = *current_cursor++;
-                    continue;
+                    }
                 }
+                if(*current_cursor == '\n'){
+                    container[bytes_read++] = '\n';
+                    ++current_cursor;
+                }else{
+                    container[bytes_read++] = '\r';
+                }
+                continue;
             }
             container[bytes_read++] = *current_cursor++;
         }
@@ -247,14 +249,83 @@ namespace {
 
 // Working ↑
 
-#define IFSTREAM_OPERATO_OVERLOAD(type)                                     \
+#define IFSTREAM_OPERATO_OVERLOAD(type)                                                 \
+    os::Ifstream& os::Ifstream::operator>>(type& container){                            \
+        if(static_cast<bool>(GetFlags() & os::OpenMode::binary)){                       \
+            (void)read(reinterpret_cast<unsigned char*>(&container), sizeof(type));     \
+        }else{                                                                          \
+            unsigned char temp{};                                                       \
+            while(true){                                                                \
+                temp = get();                                                           \
+                if(temp == ' ' || (temp >= '\t' && temp <= '\r')){                      \
+                    if(read(&temp, 1) == 0) return *this;                               \
+                }else{                                                                  \
+                    break;                                                              \
+                }                                                                       \
+            }                                                                           \
+            bool is_negative{false};                                                    \
+            if constexpr(std::is_signed_v<type>){                                       \
+                if(temp == '-'){                                                        \
+                    is_negative = true;                                                 \
+                    (void)read(&temp, 1);                                                     \
+                    temp = get();                                                       \
+                }else if(temp == '+'){                                                  \
+                    (void)read(&temp, 1);                                                     \
+                    temp = get();                                                       \
+                }                                                                       \
+            }else if(temp == '+'){                                                      \
+                (void)read(&temp, 1);                                                         \
+                temp = get();                                                           \
+            }                                                                           \
+            Stack int_stack;                                                            \
+            while(temp >= '0' && temp <= '9'){                                          \
+                if(!int_stack.push(static_cast<char>(temp))) break;                     \
+                (void)read(&temp, 1);                                                         \
+                temp = get();                                                           \
+            }                                                                           \
+            std::size_t integer_part{};                                                 \
+            std::size_t multiplier{1};                                                  \
+            while(int_stack){                                                           \
+                integer_part += (static_cast<unsigned char>(int_stack.pop()) - '0') * multiplier; \
+                multiplier *= 10;                                                       \
+            }                                                                           \
+            double fractional_part{0.0};                                                \
+            if constexpr(std::is_floating_point_v<type>){                               \
+                if(temp == '.'){                                                        \
+                    (void)read(&temp, 1);                                                     \
+                    temp = get();                                                       \
+                    Stack frac_stack;                                                   \
+                    while(temp >= '0' && temp <= '9'){                                  \
+                        if(!frac_stack.push(static_cast<char>(temp))) break;            \
+                        (void)read(&temp, 1);                                                 \
+                        temp = get();                                                   \
+                    }                                                                   \
+                    while(frac_stack){                                                  \
+                        fractional_part = (fractional_part + (static_cast<unsigned char>(frac_stack.pop()) - '0')) / 10.0; \
+                    }                                                                   \
+                }                                                                       \
+            }                                                                           \
+            if constexpr(std::is_floating_point_v<type>){                               \
+                double result{static_cast<double>(integer_part) + fractional_part};     \
+                container = static_cast<type>(is_negative ? -result : result);          \
+            }else if constexpr(std::is_signed_v<type>){                                 \
+                container = is_negative ? -static_cast<type>(integer_part)              \
+                                        : static_cast<type>(integer_part);              \
+            }else{                                                                      \
+                container = static_cast<type>(integer_part);                            \
+            }                                                                           \
+        }                                                                               \
+        return *this;                                                                   \
+    }
+
+#define IFSTREAM_OPERATO_OVERLOAD_TXT(type)                                     \
     os::Ifstream& os::Ifstream::operator>>(type& container){                \
         (void)read(reinterpret_cast<unsigned char*>(&container), sizeof(type));   \
         return *this;                                                       \
     }
 
-IFSTREAM_OPERATO_OVERLOAD(unsigned char)
-IFSTREAM_OPERATO_OVERLOAD(char)
+IFSTREAM_OPERATO_OVERLOAD_TXT(unsigned char)
+IFSTREAM_OPERATO_OVERLOAD_TXT(char)
 IFSTREAM_OPERATO_OVERLOAD(long double)
 IFSTREAM_OPERATO_OVERLOAD(double)
 IFSTREAM_OPERATO_OVERLOAD(short)
@@ -382,23 +453,4 @@ bool os::f_copy(const os::PRIVATE_DETAILS::native_char* original, const os::PRIV
     while ((read = copy_from.read(cb, COPY_BUFFER_SIZE)) == COPY_BUFFER_SIZE) func(read);
     func(read);
     return true;
-}
-
-
-int main(){
-    os::Ofstream file(L"Text.bin");
-    os::Ofstream file2(L"Binary.bin", os::OpenMode::binary);
-    file << 15;
-    file2 << 15;
-
-    file << -15;
-    file2 << -15;
-
-    file << 15.58;
-    file2 << 15.58;
-
-    file << -15.58;
-    file2 << -15.58;
-    std::cout << "Done";
-    return 0;
 }

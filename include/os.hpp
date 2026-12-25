@@ -14,7 +14,7 @@
 #endif
 
 #ifndef MAX_GET_RANGE
-    #define MAX_GET_RANGE 30
+    #define MAX_GET_RANGE 64
 #endif
 
 #ifndef MAX_DIGITS

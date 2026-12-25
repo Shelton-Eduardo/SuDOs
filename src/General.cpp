@@ -255,7 +255,7 @@ namespace {
             (void)read(reinterpret_cast<unsigned char*>(&container), sizeof(type));     \
         }else{                                                                          \
             unsigned char temp{};                                                       \
-            while(true){                                                                \
+            for(std::uint8_t i{}; i<MAX_GET_RANGE; ++i){                                                                \
                 temp = get();                                                           \
                 if(temp == ' ' || (temp >= '\t' && temp <= '\r')){                      \
                     if(read(&temp, 1) == 0) return *this;                               \
@@ -291,7 +291,7 @@ namespace {
             }                                                                           \
             double fractional_part{0.0};                                                \
             if constexpr(std::is_floating_point_v<type>){                               \
-                if(temp == '.'){                                                        \
+                if(temp == FRACTIONAL_SIGN){                                                        \
                     (void)read(&temp, 1);                                                     \
                     temp = get();                                                       \
                     Stack frac_stack;                                                   \
